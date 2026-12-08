@@ -93,6 +93,7 @@ pre { white-space:pre-wrap; font-size:13px; background:var(--bg); padding:10px; 
     <button data-tab="stock">库存</button>
     <button data-tab="import">上传券码</button>
     <button data-tab="campaign">活动 <span id="campaignDot"></span></button>
+    <button data-tab="account">账号</button>
   </nav>
 
   <!-- 兑换申请 -->
@@ -131,6 +132,17 @@ pre { white-space:pre-wrap; font-size:13px; background:var(--bg); padding:10px; 
       <h2>暂停刮卡</h2>
       <p class="hint">出现异常时用。暂停后所有人都不能刮卡，首页显示活动未开放；兑换不受影响，积分不变。随时可以恢复，同一期继续。</p>
       <div class="row" style="margin-top:12px"><button id="pauseBtn" class="bad" disabled>暂停刮卡</button></div>
+    </div>
+  </section>
+
+  <!-- 账号 -->
+  <section id="tab-account" class="hidden">
+    <div class="card" style="max-width:640px">
+      <h2>删除账号</h2>
+      <p class="hint">用户发邮件要求删除账号时用（官网 kirari/delete-account 页面）。用户在 App「設定」里看到的是账号 ID 的前 8 位。删除效果和 App 里自己删除一样：积分作废，没处理的兑换自动驳回，不能恢复。</p>
+      <label for="accPrefix">账号 ID（前 8 位）</label>
+      <div class="row"><input id="accPrefix" type="text" maxlength="36" placeholder="例如 3ce50188" style="max-width:240px"><button id="accFind" class="quiet">查找</button></div>
+      <div id="accResult" style="margin-top:12px"></div>
     </div>
   </section>
 
@@ -402,6 +414,30 @@ $('#pauseBtn').addEventListener('click', async () => {
   catch (e) { handleErr(e); if (!e.auth) loadCampaign(); }
 });
 
+// ---------- 账号 ----------
+function showAccounts(rows) {
+  if (!rows.length) { $('#accResult').replaceChildren(el('p', { class: 'muted' }, '没找到这个账号，请让用户再核对一下')); return; }
+  $('#accResult').replaceChildren(...rows.map(r => el('div', { class: 'card' },
+    el('div', { class: 'muted' }, r.id),
+    el('div', {}, `注册：${fmtDate(r.created_at)}　余额：${num(r.balance)} pt　`, r.deleted_at ? tag('已删除 ' + fmtDate(r.deleted_at), 'bad') : null),
+    r.deleted_at ? null : el('div', { class: 'row', style: 'margin-top:10px' },
+      el('button', { class: 'bad', onclick: async ev => {
+        if (!confirm(`删除账号 ${r.id.slice(0, 8)}？积分 ${num(r.balance)} pt 作废，不能恢复。`)) return;
+        ev.target.disabled = true;
+        try { showAccounts(await api({ action: 'account_delete', id: r.id })); toast('已删除'); }
+        catch (e) { handleErr(e); ev.target.disabled = false; }
+      } }, '删除这个账号')))));
+}
+$('#accFind').addEventListener('click', async () => {
+  const p = $('#accPrefix').value.trim().toLowerCase();
+  if (!/^[0-9a-f]{8}$/.test(p) && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p)) { toast('账号 ID 是 8 位英文数字（0-9、a-f）'); return; }
+  $('#accFind').disabled = true;
+  try { showAccounts(await api({ action: 'account_lookup', prefix: p })); }
+  catch (e) { handleErr(e); }
+  finally { $('#accFind').disabled = false; }
+});
+$('#accPrefix').addEventListener('keydown', e => { if (e.key === 'Enter') $('#accFind').click(); });
+
 // ---------- 页面切换、登录 ----------
 function handleErr(e) {
   if (e.auth) { logout(); $('#loginErr').textContent = e.message; return; }
@@ -409,7 +445,7 @@ function handleErr(e) {
 }
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  for (const t of ['redeem', 'stock', 'import', 'campaign']) $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
+  for (const t of ['redeem', 'stock', 'import', 'campaign', 'account']) $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
   if (b.dataset.tab === 'redeem') loadRedeem();
   if (b.dataset.tab === 'campaign') loadCampaign();
   if (b.dataset.tab === 'stock' || b.dataset.tab === 'import') loadStock();
