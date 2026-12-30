@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<!-- 只允许连 Supabase（和本机调试）：万一页面被插入别的代码，口令也发不到其他网站 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://*.supabase.co http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
 <title>きらり 运营后台</title>
 <style>
 :root { --bg:#F4F1EA; --surface:#FFFFFF; --ink:#161514; --muted:#6B6760; --line:#DDD8CE; --accent:#C2502E;
